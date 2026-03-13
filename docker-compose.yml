@@ -1,0 +1,56 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: pkb
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.11
+    environment:
+      MEILI_MASTER_KEY: "pkb_dev_master_key"
+    ports:
+      - "7700:7700"
+    volumes:
+      - msdata:/meili_data
+
+  api:
+    build:
+      context: .
+      dockerfile: src/PKB.Api/Dockerfile
+    ports:
+      - "5000:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__PostgreSQL: "Host=postgres;Database=pkb;Username=postgres;Password=postgres"
+      ConnectionStrings__Redis: "redis:6379"
+      Meilisearch__Url: "http://meilisearch:7700"
+      Meilisearch__ApiKey: "pkb_dev_master_key"
+    depends_on:
+      - postgres
+      - redis
+      - meilisearch
+
+  bot:
+    build:
+      context: .
+      dockerfile: src/PKB.Bot/Dockerfile
+    environment:
+      Telegram__BotToken: "${TELEGRAM_BOT_TOKEN}"
+      PkbApi__BaseUrl: "http://api:8080"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  msdata:
