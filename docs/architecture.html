@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PKM TG Bot - Architecture Overview</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #0d1117;
+    color: #c9d1d9;
+    margin: 0;
+    padding: 2rem;
+  }
+  h1 { color: #58a6ff; text-align: center; margin-bottom: 0.5rem; }
+  h2 { color: #79c0ff; margin-top: 2rem; }
+  .subtitle { text-align: center; color: #8b949e; margin-bottom: 2rem; }
+  .diagram-container {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 2rem;
+    margin: 1.5rem 0;
+    overflow-x: auto;
+  }
+  .mermaid { text-align: center; }
+  .legend {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+  .legend-item {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 1rem;
+  }
+  .legend-item h3 { color: #58a6ff; margin: 0 0 0.5rem 0; font-size: 0.95rem; }
+  .legend-item p { margin: 0; font-size: 0.85rem; color: #8b949e; }
+  .legend-item code {
+    background: #0d1117;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    color: #79c0ff;
+  }
+</style>
+</head>
+<body>
+
+<h1>PKM Telegram Bot</h1>
+<p class="subtitle">System Architecture Overview</p>
+
+<!-- ===== High-Level System Diagram ===== -->
+<h2>System Overview</h2>
+<div class="diagram-container">
+<pre class="mermaid">
+graph TB
+  subgraph UserLayer["User"]
+    TG["Telegram App"]
+  end
+
+  subgraph BotProcess["PKB.Bot  (Console App)"]
+    BHS["BotHostedService\n(long-polling)"]
+    UH["UpdateHandler\n(commands, links, notes, PDFs)"]
+    API_CLIENT["PkbApiClient\n(HttpClient wrapper)"]
+  end
+
+  subgraph ApiProcess["PKB.Api  (ASP.NET Core)"]
+    MW_EX["ExceptionHandlingMiddleware"]
+    MW_USER["UserResolutionMiddleware\n(X-User-TelegramId header)"]
+    CTRL["ItemsController\nDigestController"]
+    SVC["KnowledgeItemService\nDigestService"]
+  end
+
+  subgraph WorkerProcess["PKB.Workers  (Worker Service)"]
+    HF_SRV["Hangfire Server"]
+    J1["ExtractArticleTextJob\n(AngleSharp HTML parser)"]
+    J2["GenerateTagsJob\n(keyword extraction)"]
+    J3["IndexItemForSearchJob\n(Meilisearch indexer)"]
+    J4["GenerateWeeklyDigestJob\n(Monday 9:00 AM)"]
+  end
+
+  subgraph Infra["Infrastructure  (Docker)"]
+    PG[("PostgreSQL 16\n:5432")]
+    RD[("Redis 7\n:6379")]
+    MS[("Meilisearch v1.11\n:7700")]
+  end
+
+  TG <-->|"Telegram Bot API\n(polling)"| BHS
+  BHS --> UH
+  UH --> API_CLIENT
+  API_CLIENT -->|"HTTP\nX-User-TelegramId"| MW_EX
+
+  MW_EX --> MW_USER
+  MW_USER --> CTRL
+  CTRL --> SVC
+
+  SVC -->|"enqueue jobs"| PG
+  HF_SRV -->|"poll jobs"| PG
+
+  HF_SRV --> J1
+  HF_SRV --> J2
+  HF_SRV --> J3
+  HF_SRV --> J4
+
+  J1 -.->|"extract text &\nreading time"| PG
+  J2 -.->|"auto-tag items"| PG
+  J3 -.->|"index document"| MS
+  J4 -.->|"aggregate stats"| PG
+
+  SVC --> PG
+  SVC --> RD
+  MW_USER --> PG
+
+  classDef user fill:#1f6feb,stroke:#58a6ff,color:#fff
+  classDef bot fill:#238636,stroke:#3fb950,color:#fff
+  classDef api fill:#8957e5,stroke:#bc8cff,color:#fff
+  classDef worker fill:#da3633,stroke:#f85149,color:#fff
+  classDef infra fill:#30363d,stroke:#8b949e,color:#c9d1d9
+
+  class TG user
+  class BHS,UH,API_CLIENT bot
+  class MW_EX,MW_USER,CTRL,SVC api
+  class HF_SRV,J1,J2,J3,J4 worker
+  class PG,RD,MS infra
+</pre>
+</div>
+
+<!-- ===== Project Dependency Diagram ===== -->
+<h2>Project Dependencies (Clean Architecture)</h2>
+<div class="diagram-container">
+<pre class="mermaid">
+graph BT
+  DOMAIN["PKB.Domain\n(Entities, Enums, Interfaces)"]
+  APP["PKB.Application\n(Services, DTOs, Job Interfaces)"]
+  INFRA["PKB.Infrastructure\n(EF Core, Redis, Meilisearch,\nAngleSharp, Repositories)"]
+  API["PKB.Api\n(Controllers, Middleware,\nHangfire Dashboard)"]
+  BOT["PKB.Bot\n(Telegram Bot,\nHttpClient to API)"]
+  WORKERS["PKB.Workers\n(Hangfire Jobs)"]
+
+  APP --> DOMAIN
+  INFRA --> DOMAIN
+  INFRA --> APP
+  API --> APP
+  API --> INFRA
+  API --> WORKERS
+  WORKERS --> APP
+  WORKERS --> INFRA
+
+  BOT -.->|"HTTP only\n(no project ref)"| API
+
+  classDef domain fill:#238636,stroke:#3fb950,color:#fff
+  classDef app fill:#1f6feb,stroke:#58a6ff,color:#fff
+  classDef infra fill:#8957e5,stroke:#bc8cff,color:#fff
+  classDef host fill:#da3633,stroke:#f85149,color:#fff
+
+  class DOMAIN domain
+  class APP app
+  class INFRA infra
+  class API,BOT,WORKERS host
+</pre>
+</div>
+
+<!-- ===== Request Flow Diagram ===== -->
+<h2>Request Flow: User Sends a Link</h2>
+<div class="diagram-container">
+<pre class="mermaid">
+sequenceDiagram
+  participant U as Telegram User
+  participant Bot as PKB.Bot
+  participant API as PKB.Api
+  participant DB as PostgreSQL
+  participant HF as Hangfire Worker
+  participant MS as Meilisearch
+
+  U->>Bot: Send URL message
+  Bot->>Bot: Detect URL via regex
+  Bot->>API: POST /api/items<br/>{type: Link, sourceUrl}
+  API->>DB: Create User if needed
+  API->>DB: Get max ItemNumber
+  API->>DB: INSERT KnowledgeItem
+  API->>DB: Enqueue Hangfire jobs
+  API-->>Bot: ItemResponse {id, #N, title}
+  Bot-->>U: "Saved link #N - processing..."
+
+  Note over HF,DB: Background processing (async)
+
+  HF->>DB: Pick up ExtractArticleTextJob
+  HF->>HF: Fetch & parse HTML (AngleSharp)
+  HF->>DB: Update title, text, reading time
+
+  HF->>DB: Pick up GenerateTagsJob
+  HF->>HF: Extract keywords
+  HF->>DB: Create/link tags
+
+  HF->>DB: Pick up IndexItemForSearchJob
+  HF->>MS: Index document
+
+  Note over Bot,U: ~8 seconds later
+
+  Bot->>API: GET /api/items/{id}
+  API-->>Bot: Updated item with title & tags
+  Bot-->>U: "Processed #N: Article Title ~5min #tag1 #tag2"
+</pre>
+</div>
+
+<!-- ===== Bot Commands ===== -->
+<h2>Bot Commands & Data Flow</h2>
+<div class="diagram-container">
+<pre class="mermaid">
+graph LR
+  subgraph Commands
+    C1["/start"]
+    C2["/help"]
+    C3["/queue"]
+    C4["/search query"]
+    C5["/mark_read #N"]
+    C6["/mark_reading #N"]
+    C7["/tag #N name"]
+    C8["/digest"]
+  end
+
+  subgraph "API Endpoints"
+    E1["GET /api/items?status=Unread"]
+    E2["GET /api/search?q=..."]
+    E3["PATCH /api/items/{id}/status"]
+    E4["POST /api/items/{id}/tags"]
+    E5["GET /api/digest"]
+    E6["POST /api/items"]
+    E7["GET /api/items/number/{n}"]
+  end
+
+  subgraph Inputs
+    I1["Send URL"] --> E6
+    I2["Send text"] --> E6
+    I3["Send PDF"] --> E6
+  end
+
+  C3 --> E1
+  C4 --> E2
+  C5 --> E7
+  C5 --> E3
+  C6 --> E7
+  C6 --> E3
+  C7 --> E7
+  C7 --> E4
+  C8 --> E5
+
+  classDef cmd fill:#1f6feb,stroke:#58a6ff,color:#fff
+  classDef ep fill:#8957e5,stroke:#bc8cff,color:#fff
+  classDef input fill:#238636,stroke:#3fb950,color:#fff
+
+  class C1,C2,C3,C4,C5,C6,C7,C8 cmd
+  class E1,E2,E3,E4,E5,E6,E7 ep
+  class I1,I2,I3 input
+</pre>
+</div>
+
+<!-- ===== Legend ===== -->
+<h2>Component Details</h2>
+<div class="legend">
+  <div class="legend-item">
+    <h3>PKB.Bot</h3>
+    <p>Telegram long-polling bot. Detects links, notes, PDFs. Uses <code>#N</code> item numbers for user-friendly IDs. Sends follow-up messages after background processing completes.</p>
+  </div>
+  <div class="legend-item">
+    <h3>PKB.Api</h3>
+    <p>REST API with <code>UserResolutionMiddleware</code> auto-creating users from Telegram IDs. Hosts Hangfire dashboard at <code>/hangfire</code>. Runs on port 5170 (dev) / 5000 (docker).</p>
+  </div>
+  <div class="legend-item">
+    <h3>PKB.Workers</h3>
+    <p>Hangfire job runner. Text extraction (AngleSharp), keyword tagging, Meilisearch indexing. Weekly digest job scheduled for Mondays at 9 AM.</p>
+  </div>
+  <div class="legend-item">
+    <h3>PKB.Infrastructure</h3>
+    <p>EF Core (Npgsql), StackExchange.Redis, Meilisearch client, AngleSharp HTML parser. Repository pattern with Unit of Work.</p>
+  </div>
+  <div class="legend-item">
+    <h3>PostgreSQL</h3>
+    <p>Tables: <code>Users</code>, <code>KnowledgeItems</code>, <code>Tags</code>, <code>ItemTags</code>. Also stores Hangfire job queue.</p>
+  </div>
+  <div class="legend-item">
+    <h3>Meilisearch</h3>
+    <p>Full-text search index <code>knowledge_items</code>. Searchable: title, tags, extractedText, content. Filtered by userId for multi-tenancy.</p>
+  </div>
+</div>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    themeVariables: {
+      primaryColor: '#1f6feb',
+      primaryTextColor: '#fff',
+      primaryBorderColor: '#58a6ff',
+      lineColor: '#8b949e',
+      secondaryColor: '#161b22',
+      tertiaryColor: '#0d1117',
+      fontFamily: 'Segoe UI, system-ui, sans-serif'
+    },
+    flowchart: { curve: 'basis', htmlLabels: true },
+    sequence: { mirrorActors: false }
+  });
+</script>
+
+</body>
+</html>

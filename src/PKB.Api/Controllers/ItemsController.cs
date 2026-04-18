@@ -24,11 +24,15 @@ public class ItemsController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<ActionResult<ItemResponse>> Create([FromBody] CreateItemRequest request, CancellationToken ct)
+    public async Task<ActionResult<CreateItemResult>> Create([FromBody] CreateItemRequest request, CancellationToken ct)
     {
         var userId = GetUserId();
-        var item = await _itemService.CreateItemAsync(userId, request, ct);
-        return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
+        var result = await _itemService.CreateItemAsync(userId, request, ct);
+
+        if (result.IsDuplicate)
+            return Ok(result); // 200 with duplicate info, not 201
+
+        return CreatedAtAction(nameof(GetById), new { id = result.Item.Id }, result);
     }
 
     [HttpGet]
@@ -76,5 +80,55 @@ public class ItemsController : ControllerBase
         var item = await _itemService.AddTagAsync(id, request.TagName, ct);
         if (item is null) return NotFound();
         return Ok(item);
+    }
+
+    [HttpGet("random")]
+    public async Task<ActionResult<ItemResponse>> GetRandom(CancellationToken ct)
+    {
+        var userId = GetUserId();
+        var item = await _itemService.GetRandomItemAsync(userId, ct);
+        if (item is null) return NotFound();
+        return Ok(item);
+    }
+
+    [HttpGet("important")]
+    public async Task<ActionResult<IReadOnlyList<ItemResponse>>> GetImportant(
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+    {
+        var userId = GetUserId();
+        var items = await _itemService.GetImportantItemsAsync(userId, page, pageSize, ct);
+        return Ok(items);
+    }
+
+    [HttpPost("{id:guid}/toggle-important")]
+    public async Task<ActionResult<ItemResponse>> ToggleImportant(Guid id, CancellationToken ct)
+    {
+        var item = await _itemService.ToggleImportantAsync(id, ct);
+        if (item is null) return NotFound();
+        return Ok(item);
+    }
+
+    [HttpPost("{id:guid}/delete")]
+    public async Task<ActionResult<ItemResponse>> SoftDelete(Guid id, CancellationToken ct)
+    {
+        var item = await _itemService.SoftDeleteAsync(id, ct);
+        if (item is null) return NotFound();
+        return Ok(item);
+    }
+
+    [HttpPost("{id:guid}/restore")]
+    public async Task<ActionResult<ItemResponse>> Restore(Guid id, CancellationToken ct)
+    {
+        var item = await _itemService.RestoreAsync(id, ct);
+        if (item is null) return NotFound();
+        return Ok(item);
+    }
+
+    [HttpGet("stats")]
+    public async Task<ActionResult<StatsResponse>> GetStats(CancellationToken ct)
+    {
+        var userId = GetUserId();
+        var stats = await _itemService.GetStatsAsync(userId, ct);
+        return Ok(stats);
     }
 }

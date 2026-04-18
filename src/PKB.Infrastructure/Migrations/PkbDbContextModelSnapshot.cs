@@ -49,14 +49,43 @@ namespace PKB.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("ExtractedText")
                         .HasColumnType("text");
+
+                    b.Property<string>("FilePath")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<long>("FileSizeBytes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L);
+
+                    b.Property<bool>("IsImportant")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<int>("ItemNumber")
                         .HasColumnType("integer");
 
+                    b.Property<int>("ProcessingStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<int?>("ReadingTimeMinutes")
                         .HasColumnType("integer");
+
+                    b.Property<long?>("SourceChatId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("SourceChatTitle")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<string>("SourceUrl")
                         .HasMaxLength(2048)
@@ -64,6 +93,9 @@ namespace PKB.Infrastructure.Migrations
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Summary")
+                        .HasColumnType("text");
 
                     b.Property<long?>("TelegramChatId")
                         .HasColumnType("bigint");
@@ -86,7 +118,10 @@ namespace PKB.Infrastructure.Migrations
                     b.HasIndex("UserId", "ItemNumber")
                         .IsUnique();
 
-                    b.HasIndex("UserId", "Status");
+                    b.HasIndex("UserId", "SourceChatId");
+
+                    b.HasIndex("UserId", "Status")
+                        .HasFilter("\"DeletedAt\" IS NULL");
 
                     b.ToTable("KnowledgeItems", (string)null);
                 });
@@ -96,6 +131,11 @@ namespace PKB.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("IsAuto")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -130,6 +170,43 @@ namespace PKB.Infrastructure.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("PKB.Domain.Entities.UserSettings", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DefaultTtlDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(90);
+
+                    b.Property<short>("DigestDay")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1);
+
+                    b.Property<bool>("DigestEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<short>("DigestHour")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)10);
+
+                    b.Property<string>("Timezone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("Europe/Kiev");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("UserSettings", (string)null);
+                });
+
             modelBuilder.Entity("PKB.Domain.Entities.ItemTag", b =>
                 {
                     b.HasOne("PKB.Domain.Entities.KnowledgeItem", "Item")
@@ -154,6 +231,17 @@ namespace PKB.Infrastructure.Migrations
                     b.HasOne("PKB.Domain.Entities.User", "User")
                         .WithMany("Items")
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("PKB.Domain.Entities.UserSettings", b =>
+                {
+                    b.HasOne("PKB.Domain.Entities.User", "User")
+                        .WithOne()
+                        .HasForeignKey("PKB.Domain.Entities.UserSettings", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

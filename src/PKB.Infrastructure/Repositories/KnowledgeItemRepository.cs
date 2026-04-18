@@ -63,6 +63,40 @@ public class KnowledgeItemRepository : IKnowledgeItemRepository
             .OrderByDescending(k => k.CreatedAt)
             .ToListAsync(ct);
 
+    public async Task<KnowledgeItem?> GetRandomByUserIdAsync(Guid userId, CancellationToken ct = default)
+        => await _db.KnowledgeItems
+            .Include(k => k.ItemTags).ThenInclude(it => it.Tag)
+            .Where(k => k.UserId == userId && k.DeletedAt == null)
+            .OrderBy(_ => EF.Functions.Random())
+            .FirstOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyList<KnowledgeItem>> GetImportantByUserIdAsync(Guid userId, int skip = 0, int take = 20, CancellationToken ct = default)
+        => await _db.KnowledgeItems
+            .Include(k => k.ItemTags).ThenInclude(it => it.Tag)
+            .Where(k => k.UserId == userId && k.IsImportant && k.DeletedAt == null)
+            .OrderByDescending(k => k.CreatedAt)
+            .Skip(skip).Take(take)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<KnowledgeItem>> GetDeletedByUserIdAsync(Guid userId, int skip = 0, int take = 20, CancellationToken ct = default)
+        => await _db.KnowledgeItems
+            .Include(k => k.ItemTags).ThenInclude(it => it.Tag)
+            .Where(k => k.UserId == userId && k.DeletedAt != null)
+            .OrderByDescending(k => k.DeletedAt)
+            .Skip(skip).Take(take)
+            .ToListAsync(ct);
+
+    public async Task<KnowledgeItem?> FindBySourceUrlAsync(Guid userId, string sourceUrl, CancellationToken ct = default)
+        => await _db.KnowledgeItems
+            .Include(k => k.ItemTags).ThenInclude(it => it.Tag)
+            .Where(k => k.UserId == userId && k.SourceUrl == sourceUrl && k.DeletedAt == null)
+            .FirstOrDefaultAsync(ct);
+
+    public async Task<int> CountByTypeAsync(Guid userId, KnowledgeItemType type, CancellationToken ct = default)
+        => await _db.KnowledgeItems
+            .Where(k => k.UserId == userId && k.Type == type && k.DeletedAt == null)
+            .CountAsync(ct);
+
     public async Task AddAsync(KnowledgeItem item, CancellationToken ct = default)
         => await _db.KnowledgeItems.AddAsync(item, ct);
 

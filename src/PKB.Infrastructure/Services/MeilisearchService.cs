@@ -27,6 +27,7 @@ public class MeilisearchService : ISearchService
             {
                 Id = item.Id.ToString(),
                 UserId = item.UserId.ToString(),
+                ItemNumber = item.ItemNumber,
                 Title = item.Title,
                 Content = item.Content ?? string.Empty,
                 ExtractedText = item.ExtractedText ?? string.Empty,
@@ -57,6 +58,7 @@ public class MeilisearchService : ISearchService
             return results.Hits.Select(hit => new SearchResultResponse
             {
                 Id = Guid.Parse(hit.Id),
+                ItemNumber = hit.ItemNumber,
                 Title = hit.Title,
                 SourceUrl = string.IsNullOrEmpty(hit.SourceUrl) ? null : hit.SourceUrl,
                 Type = hit.Type,
@@ -92,6 +94,7 @@ internal class SearchDocument
 {
     public string Id { get; set; } = string.Empty;
     public string UserId { get; set; } = string.Empty;
+    public int ItemNumber { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Content { get; set; } = string.Empty;
     public string ExtractedText { get; set; } = string.Empty;

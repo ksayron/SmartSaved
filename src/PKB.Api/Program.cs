@@ -16,8 +16,12 @@ builder.Services.AddInfrastructure(builder.Configuration);
 // Register Hangfire job implementations
 builder.Services.AddScoped<IExtractArticleTextJob, ExtractArticleTextJob>();
 builder.Services.AddScoped<IGenerateTagsJob, GenerateTagsJob>();
+builder.Services.AddScoped<IGenerateSummaryJob, GenerateSummaryJob>();
 builder.Services.AddScoped<IIndexItemForSearchJob, IndexItemForSearchJob>();
 builder.Services.AddScoped<GenerateWeeklyDigestJob>();
+
+// Register MediatR handlers from Workers assembly (event handlers live there)
+builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(ExtractArticleTextJob).Assembly));
 builder
     .Services.AddControllers()
     .AddJsonOptions(o =>

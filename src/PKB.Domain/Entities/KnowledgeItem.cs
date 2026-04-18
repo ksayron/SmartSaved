@@ -11,11 +11,19 @@ public class KnowledgeItem
     public KnowledgeItemType Type { get; private set; }
     public string Title { get; private set; } = string.Empty;
     public string? Content { get; private set; }
+    public string? Summary { get; private set; }
     public string? ExtractedText { get; private set; }
     public string? SourceUrl { get; private set; }
     public int? ReadingTimeMinutes { get; private set; }
     public ReadingStatus Status { get; private set; }
+    public ProcessingStatus ProcessingStatus { get; private set; }
+    public bool IsImportant { get; private set; }
+    public long? SourceChatId { get; private set; }
+    public string? SourceChatTitle { get; private set; }
+    public string? FilePath { get; private set; }
+    public long FileSizeBytes { get; private set; }
     public DateTime CreatedAt { get; private set; }
+    public DateTime? DeletedAt { get; private set; }
 
     public User User { get; private set; } = null!;
     public ICollection<ItemTag> ItemTags { get; private set; } = new List<ItemTag>();
@@ -78,4 +86,14 @@ public class KnowledgeItem
 
     public void UpdateTitle(string title) => Title = title;
     public void UpdateStatus(ReadingStatus status) => Status = status;
+    public void SetSummary(string summary) => Summary = summary;
+    public void SetProcessingStatus(ProcessingStatus status) => ProcessingStatus = status;
+    public void ToggleImportant() => IsImportant = !IsImportant;
+    public void SoftDelete() => DeletedAt = DateTime.UtcNow;
+    public void Restore() => DeletedAt = null;
+    public void SetSourceChat(long chatId, string? chatTitle)
+    {
+        SourceChatId = chatId;
+        SourceChatTitle = chatTitle;
+    }
 }

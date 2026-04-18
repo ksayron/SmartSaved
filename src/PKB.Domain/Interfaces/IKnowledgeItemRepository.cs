@@ -19,6 +19,11 @@ public interface IKnowledgeItemRepository
         Guid userId,
         DateTime since,
         CancellationToken ct = default);
+    Task<KnowledgeItem?> GetRandomByUserIdAsync(Guid userId, CancellationToken ct = default);
+    Task<IReadOnlyList<KnowledgeItem>> GetImportantByUserIdAsync(Guid userId, int skip = 0, int take = 20, CancellationToken ct = default);
+    Task<IReadOnlyList<KnowledgeItem>> GetDeletedByUserIdAsync(Guid userId, int skip = 0, int take = 20, CancellationToken ct = default);
+    Task<KnowledgeItem?> FindBySourceUrlAsync(Guid userId, string sourceUrl, CancellationToken ct = default);
+    Task<int> CountByTypeAsync(Guid userId, KnowledgeItemType type, CancellationToken ct = default);
     Task AddAsync(KnowledgeItem item, CancellationToken ct = default);
     Task UpdateAsync(KnowledgeItem item, CancellationToken ct = default);
 }

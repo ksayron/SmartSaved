@@ -10,6 +10,7 @@ public class PkbDbContext : DbContext, IUnitOfWork
     public DbSet<KnowledgeItem> KnowledgeItems => Set<KnowledgeItem>();
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<ItemTag> ItemTags => Set<ItemTag>();
+    public DbSet<UserSettings> UserSettings => Set<UserSettings>();
 
     public PkbDbContext(DbContextOptions<PkbDbContext> options) : base(options) { }
 

@@ -6,6 +6,7 @@ public class SimpleKeywordTagGenerator : ITagGeneratorService
 {
     private static readonly HashSet<string> StopWords = new(StringComparer.OrdinalIgnoreCase)
     {
+        // English
         "the", "a", "an", "and", "or", "but", "in", "on", "at", "to", "for", "of", "with",
         "by", "from", "is", "are", "was", "were", "be", "been", "being", "have", "has", "had",
         "do", "does", "did", "will", "would", "could", "should", "may", "might", "can", "shall",
@@ -19,7 +20,19 @@ public class SimpleKeywordTagGenerator : ITagGeneratorService
         "one", "two", "three", "four", "five", "first", "second", "third", "last", "next",
         "make", "like", "long", "look", "many", "me", "my", "we", "he", "him", "his", "her",
         "up", "down", "back", "go", "come", "see", "know", "time", "day", "year", "work",
-        "well", "even", "still", "said", "say", "made", "find", "part", "let", "end"
+        "well", "even", "still", "said", "say", "made", "find", "part", "let", "end",
+        // Russian
+        "это", "как", "так", "что", "для", "при", "его", "она", "они", "оно", "мне", "мой",
+        "моя", "моё", "мои", "тот", "тем", "чем", "вот", "бы", "ты", "уже", "них", "нет",
+        "да", "есть", "все", "всё", "ещё", "или", "что", "бы", "был", "была", "было", "были",
+        "быть", "будет", "будут", "где", "когда", "если", "между", "через", "после", "перед",
+        "без", "над", "под", "про", "для", "очень", "тоже", "также", "более", "менее",
+        "можно", "нужно", "надо", "только", "также", "именно", "поэтому", "кроме", "около",
+        "чтобы", "этот", "этого", "этому", "этим", "этих", "свой", "свою", "своё", "свои",
+        "них", "нас", "вас", "ним", "нам", "вам", "ней", "неё", "него", "ему", "ней",
+        "она", "оно", "они", "мне", "тебе", "себя", "себе", "собой", "какой", "какая",
+        "какие", "весь", "вся", "всё", "всех", "всем", "этой", "той", "которые", "который",
+        "которая", "которое", "которого", "которому", "которым"
     };
 
     public IReadOnlyList<string> GenerateTags(string text, int maxTags = 5)
